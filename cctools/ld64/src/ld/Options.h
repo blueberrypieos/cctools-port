@@ -21,6 +21,7 @@
  *
  * @APPLE_LICENSE_HEADER_END@
  */
+/* Modified 2026-11-14: adds the -entitlements option (APSL 2.0 section 2.2(b)). */
 
 #ifndef __OPTIONS__
 #define __OPTIONS__
@@ -569,6 +570,7 @@ public:
 	const std::vector<const char*>&	sdkPaths() const { return fSDKPaths; }
 	bool						internalSDK() const { return fInternalSDK; }
 	bool						adHocSign() const { return fAdHocSign; }
+	const std::vector<uint8_t>&	entitlementsBlob() const { return fEntitlementsBlob; }
 	bool						platformMismatchesAreWarning() const { return fPlatformMismatchesAreWarning; }
 	bool						warnUnusedDylibs() const { return fWarnUnusedDylibs; }
 	bool						useObjCRelativeMethodLists() const { return fUseObjCRelativeMethodLists; }
@@ -651,6 +653,7 @@ private:
 	bool						parsePackedVersion32(const std::string& versionStr, uint32_t &result);
 	void						parseSectionOrderFile(const char* segment, const char* section, const char* path);
 	void						parseOrderFile(const char* path, bool cstring);
+	void						loadEntitlements(const char* path);
 	void						addSection(const char* segment, const char* section, const char* path);
 	void						addSubLibrary(const char* name);
 	void						loadFileList(const char* fileOfPaths, ld::File::Ordinal baseOrdinal);
@@ -925,6 +928,7 @@ private:
 	bool								fAdHocSign;
 	bool								fAdHocSignForceOn;
 	bool								fAdHocSignForceOff;
+	std::vector<uint8_t>				fEntitlementsBlob;
 	bool								fPlatformMismatchesAreWarning;
 	bool								fForceObjCRelativeMethodListsOn;
 	bool								fForceObjCRelativeMethodListsOff;

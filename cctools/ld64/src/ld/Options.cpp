@@ -21,6 +21,7 @@
  *
  * @APPLE_LICENSE_HEADER_END@
  */
+/* Modified 2026-11-14: adds the -entitlements option (APSL 2.0 section 2.2(b)). */
 
 
 #include <ctype.h> // ld64-port
@@ -65,6 +66,7 @@
 #include "Snapshot.h"
 #include "macho_relocatable_file.h"
 #include "ResponseFiles.h"
+#include "libcodedirectory.h"
 
 #define VAL(x) #x
 #define STRINGIFY(x) VAL(x)
@@ -2123,6 +2125,31 @@ void Options::parseSectionOrderFile(const char* segment, const char* section, co
 		// ignore section information and append all symbol names to global order file
 		parseOrderFile(path, false);
 	}
+}
+
+void Options::loadEntitlements(const char* path)
+{
+	int fd = ::open(path, O_RDONLY, 0);
+	if ( fd == -1 )
+		throwf("can't open -entitlements file: %s", path);
+	std::vector<uint8_t> data;
+	uint8_t buf[4096];
+	ssize_t n;
+	while ( (n = ::read(fd, buf, sizeof(buf))) > 0 )
+		data.insert(data.end(), buf, buf + n);
+	::close(fd);
+	if ( n < 0 )
+		throwf("can't read -entitlements file: %s, errno=%d", path, errno);
+	if ( data.size() > 0x100000 )
+		throwf("-entitlements file is too large: %s", path);
+
+	const uint32_t header[2] = { CSMAGIC_EMBEDDED_ENTITLEMENTS, (uint32_t)(8 + data.size()) };
+	fEntitlementsBlob.clear();
+	for (uint32_t word : header) {
+		for (int shift = 24; shift >= 0; shift -= 8)
+			fEntitlementsBlob.push_back((uint8_t)(word >> shift));
+	}
+	fEntitlementsBlob.insert(fEntitlementsBlob.end(), data.begin(), data.end());
 }
 
 void Options::addSection(const char* segment, const char* section, const char* path)
@@ -4338,6 +4365,12 @@ void Options::parse(int argc, const char* argv[])
 			else if (strcmp(arg, "-no_adhoc_codesign") == 0) {
 				fAdHocSignForceOff = true;
 			}
+			else if (strcmp(arg, "-entitlements") == 0) {
+				const char* path = argv[++i];
+				if ( path == NULL )
+					throw "-entitlements missing <path>";
+				loadEntitlements(path);
+			}
 			else if (strcmp(arg, "-oso_prefix") == 0) {
 				const char* path = argv[++i];
 				if ( path == NULL )
@@ -6325,6 +6358,9 @@ void Options::reconfigureDefaults()
 				fAdHocSign = true;
 		}
 	}
+
+	if ( !fEntitlementsBlob.empty() && !fAdHocSign )
+		throw "-entitlements needs an ad hoc signature";
 
 	// Turn on options related to reproducible builds.
 	if ( fReproducible ) {

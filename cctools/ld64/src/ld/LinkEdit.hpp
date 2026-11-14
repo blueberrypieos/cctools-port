@@ -21,6 +21,7 @@
  *
  * @APPLE_LICENSE_HEADER_END@
  */
+/* Modified 2026-11-14: the ad hoc signature carries the -entitlements blob (APSL 2.0 section 2.2(b)). */
 
 #ifndef __LINKEDIT_HPP__
 #define __LINKEDIT_HPP__
@@ -2272,6 +2273,12 @@ void CodeSignatureAtom::encode() const
 
 	// add flags
 	libcd_set_flags(_sigRef, CS_ADHOC | CS_LINKER_SIGNED);
+
+	const std::vector<uint8_t>& entitlements = _opts.entitlementsBlob();
+	if ( !entitlements.empty() ) {
+		libcd_add_raw_blob_no_copy(_sigRef, CSSLOT_ENTITLEMENTS, entitlements.data(), entitlements.size());
+		libcd_add_sslot_data_no_copy(_sigRef, CSSLOT_ENTITLEMENTS, entitlements.data(), entitlements.size());
+	}
 
 	// set range of __TEXT
 	uint64_t flags = _opts.linkingMainExecutable() ? CS_EXECSEG_MAIN_BINARY : 0;
